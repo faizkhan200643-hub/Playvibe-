@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile, M Coins wallet, VIP progress, badges, and family link.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "frameStyle": { "type": "integer" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "coins": { "type": "integer", "description": "M Coins wallet balance." },
+        "gems": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "gamesPlayed": { "type": "integer" },
+        "vipPoints": { "type": "integer" },
+        "familyId": { "type": "string" },
+        "familyName": { "type": "string" },
+        "badges": { "type": "array" },
+        "dailyStreak": { "type": "integer" },
+        "lastClaimDay": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "avatarStyle", "frameStyle", "level", "xp", "coins", "gems", "wins", "gamesPlayed", "createdAt", "updatedAt"]
+    },
+    "WalletTxn": {
+      "title": "WalletTxn",
+      "description": "Owner-scoped M Coins wallet transaction history entry.",
+      "type": "object",
+      "properties": {
+        "txnType": { "type": "string", "enum": ["BONUS", "GAME_WIN", "GIFT_SENT", "FAMILY_DONATE", "REWARD"] },
+        "title": { "type": "string" },
+        "amount": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txnType", "title", "amount", "balanceAfter", "createdAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Owner-scoped friend link with cached display metadata.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "vipLevel": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "displayName", "avatarStyle", "vipLevel", "createdAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Saved mini-game match outcome and rewards for a user.",
+      "type": "object",
+      "properties": {
+        "gameType": { "type": "string", "enum": ["WHO_IS_SPY", "DRAW_GUESS", "DICE_CLASH", "TRIVIA_BLITZ"] },
+        "title": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["WIN", "LOSS", "DRAW"] },
+        "score": { "type": "integer" },
+        "coinsEarned": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameType", "title", "outcome", "score", "coinsEarned", "xpEarned", "createdAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public leaderboard card for authenticated player discovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "frameStyle": { "type": "integer" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "vipLevel": { "type": "integer" },
+        "familyName": { "type": "string" },
+        "discoverable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "avatarStyle", "frameStyle", "level", "xp", "wins", "discoverable", "createdAt", "updatedAt"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "Gaming family clan with glory ranking, members, and M Coins donations.",
+      "type": "object",
+      "properties": {
+        "leaderId": { "type": "string" },
+        "leaderName": { "type": "string" },
+        "name": { "type": "string" },
+        "motto": { "type": "string" },
+        "emblemStyle": { "type": "integer" },
+        "gloryPoints": { "type": "integer" },
+        "memberCount": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leaderId", "leaderName", "name", "motto", "emblemStyle", "gloryPoints", "memberCount", "memberUids", "visibility", "createdAt", "updatedAt"]
+    },
+    "DmThread": {
+      "title": "DmThread",
+      "description": "Private 1:1 direct chat thread isolated strictly to its two member UIDs.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "memberAvatars": { "type": "object" },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "memberNames", "memberAvatars", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "DmMessage": {
+      "title": "DmMessage",
+      "description": "Direct chat message inside a participant-only DM thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "memberUids", "createdAt"]
+    },
+    "PartyRoom": {
+      "title": "PartyRoom",
+      "description": "Live multiplayer voice and party game room.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["VOICE", "SPY", "DRAW", "DICE", "TRIVIA"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "activeTopic": { "type": "string" },
+        "memberCount": { "type": "integer" },
+        "giftTotal": { "type": "integer" },
+        "roomStatus": { "type": "string", "enum": ["LIVE", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "category", "visibility", "activeTopic", "memberCount", "giftTotal", "roomStatus", "createdAt", "updatedAt"]
+    },
+    "RoomSeat": {
+      "title": "RoomSeat",
+      "description": "Microphone seat slot inside a live party room.",
+      "type": "object",
+      "properties": {
+        "seatIndex": { "type": "integer" },
+        "occupantId": { "type": "string" },
+        "occupantName": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "muted": { "type": "boolean" },
+        "speaking": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seatIndex", "occupantId", "occupantName", "avatarStyle", "muted", "speaking", "visibility", "updatedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Chat message or gift event inside a live party room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "text": { "type": "string" },
+        "msgType": { "type": "string", "enum": ["CHAT", "GIFT", "SYSTEM"] },
+        "giftId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "avatarStyle", "text", "msgType", "visibility", "createdAt"]
+    },
+    "ClubMoment": {
+      "title": "ClubMoment",
+      "description": "Social club moment post, invite, or highlight brag.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "avatarStyle": { "type": "integer" },
+        "content": { "type": "string" },
+        "tag": { "type": "string", "enum": ["PARTY", "WIN", "LFG", "VIBE"] },
+        "likesCount": { "type": "integer" },
+        "likedByUids": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "avatarStyle", "content", "tag", "likesCount", "likedByUids", "visibility", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Owner-isolated player profile, M Coins wallet, VIP, and badges." },
+    "/users/{userId}/match_history/{matchId}": { "schema": { "$ref": "#/entities/MatchRecord" }, "description": "Owner-isolated mini-game match history." },
+    "/users/{userId}/wallet_txns/{txnId}": { "schema": { "$ref": "#/entities/WalletTxn" }, "description": "Owner-isolated M Coins wallet ledger." },
+    "/users/{userId}/friends/{friendUid}": { "schema": { "$ref": "#/entities/FriendEntry" }, "description": "Owner-isolated friend links." },
+    "/public_profiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Non-PII public player cards for leaderboard & discovery." },
+    "/families/{familyId}": { "schema": { "$ref": "#/entities/Family" }, "description": "Gaming families with glory rankings and members." },
+    "/dm_threads/{threadId}": { "schema": { "$ref": "#/entities/DmThread" }, "description": "Participant-only 1:1 DM thread headers." },
+    "/dm_threads/{threadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/DmMessage" }, "description": "Participant-only 1:1 DM messages." },
+    "/party_rooms/{roomId}": { "schema": { "$ref": "#/entities/PartyRoom" }, "description": "Live public voice and party game rooms." },
+    "/party_rooms/{roomId}/seats/{seatId}": { "schema": { "$ref": "#/entities/RoomSeat" }, "description": "Mic seat occupancy inside a party room." },
+    "/party_rooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/RoomMessage" }, "description": "Realtime chat and gift broadcasts in a room." },
+    "/moments/{momentId}": { "schema": { "$ref": "#/entities/ClubMoment" }, "description": "Social club moments feed." }
+  }
+}

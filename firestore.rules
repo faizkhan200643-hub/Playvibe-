@@ -1,0 +1,474 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Schema Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        data.frameStyle is int && data.frameStyle >= 0 && data.frameStyle <= 3 &&
+        data.level is int && data.level >= 1 && data.level <= 1000000000 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 900000000000000 &&
+        data.coins is int && data.coins >= 0 && data.coins <= 900000000000000 &&
+        data.gems is int && data.gems >= 0 && data.gems <= 90000000000000 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 100000000 &&
+        data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 100000000 &&
+        (!('vipPoints' in data) || (data.vipPoints is int && data.vipPoints >= 0 && data.vipPoints <= 900000000000000)) &&
+        (!('charm' in data) || (data.charm is int && data.charm >= 0 && data.charm <= 900000000000000)) &&
+        (!('familyId' in data) || (data.familyId is string && data.familyId.size() <= 128)) &&
+        (!('familyName' in data) || (data.familyName is string && data.familyName.size() <= 40)) &&
+        (!('badges' in data) || (data.badges is list && data.badges.size() <= 20 && (data.badges.size() == 0 || data.badges[0] is string))) &&
+        (!('claimedRewards' in data) || (data.claimedRewards is list && data.claimedRewards.size() <= 80 && (data.claimedRewards.size() == 0 || data.claimedRewards[0] is string))) &&
+        (!('ownedItems' in data) || (data.ownedItems is list && data.ownedItems.size() <= 120 && (data.ownedItems.size() == 0 || data.ownedItems[0] is string))) &&
+        (!('activeTag' in data) || (data.activeTag is string && data.activeTag.size() <= 24)) &&
+        (!('activeNameColor' in data) || (data.activeNameColor is string && data.activeNameColor.size() <= 24)) &&
+        (!('activeRingId' in data) || (data.activeRingId is string && data.activeRingId.size() <= 32)) &&
+        (!('cpPartnerUid' in data) || (data.cpPartnerUid is string && data.cpPartnerUid.size() <= 128)) &&
+        (!('cpPartnerName' in data) || (data.cpPartnerName is string && data.cpPartnerName.size() <= 40)) &&
+        (!('cpPartnerAvatar' in data) || (data.cpPartnerAvatar is int && data.cpPartnerAvatar >= 0 && data.cpPartnerAvatar <= 5)) &&
+        (!('cpPoints' in data) || (data.cpPoints is int && data.cpPoints >= 0 && data.cpPoints <= 900000000000000)) &&
+        (!('dailyStreak' in data) || (data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650)) &&
+        (!('lastClaimDay' in data) || (data.lastClaimDay is string && data.lastClaimDay.size() <= 20)) &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidWalletTxn(data) {
+      return data.txnType in ['BONUS', 'GAME_WIN', 'GIFT_SENT', 'FAMILY_DONATE', 'REWARD', 'TOP_UP', 'GACHA', 'CHEST', 'VIP_REWARD', 'CHARM_REWARD', 'SHOP', 'CP_RING'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.amount is int && data.amount >= -900000000000000 && data.amount <= 900000000000000 &&
+        data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 900000000000000 &&
+        isBoundedTimestamp(data.createdAt);
+    }
+
+    function isValidFriendEntry(data) {
+      return data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 99999 &&
+        isBoundedTimestamp(data.createdAt);
+    }
+
+    function isValidMatchRecord(data) {
+      return data.gameType in ['WHO_IS_SPY', 'DRAW_GUESS', 'DICE_CLASH', 'TRIVIA_BLITZ'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.outcome in ['WIN', 'LOSS', 'DRAW'] &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.coinsEarned is int && data.coinsEarned >= 0 && data.coinsEarned <= 10000 &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 10000 &&
+        isBoundedTimestamp(data.createdAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        data.frameStyle is int && data.frameStyle >= 0 && data.frameStyle <= 3 &&
+        data.level is int && data.level >= 1 && data.level <= 1000000000 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 900000000000000 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 100000000 &&
+        (!('vipLevel' in data) || (data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 99999)) &&
+        (!('charm' in data) || (data.charm is int && data.charm >= 0 && data.charm <= 900000000000000)) &&
+        (!('familyName' in data) || (data.familyName is string && data.familyName.size() <= 40)) &&
+        (!('activeTag' in data) || (data.activeTag is string && data.activeTag.size() <= 24)) &&
+        (!('activeNameColor' in data) || (data.activeNameColor is string && data.activeNameColor.size() <= 24)) &&
+        (!('activeRingId' in data) || (data.activeRingId is string && data.activeRingId.size() <= 32)) &&
+        data.discoverable is bool &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidFamily(data) {
+      return data.leaderId is string && data.leaderId.size() >= 1 && data.leaderId.size() <= 128 &&
+        data.leaderName is string && data.leaderName.size() >= 1 && data.leaderName.size() <= 40 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 36 &&
+        data.motto is string && data.motto.size() <= 120 &&
+        data.emblemStyle is int && data.emblemStyle >= 0 && data.emblemStyle <= 5 &&
+        data.gloryPoints is int && data.gloryPoints >= 0 && data.gloryPoints <= 900000000000000 &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 50 &&
+        data.memberUids is list && data.memberUids.size() <= 50 &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        data.visibility == 'PUBLIC' &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidDmThread(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+        data.memberUids[0] is string && data.memberUids[1] is string &&
+        data.memberNames is map &&
+        data.memberAvatars is map &&
+        data.lastMessage is string && data.lastMessage.size() <= 240 &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidDmMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 280 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.memberUids[0] is string && data.memberUids[1] is string &&
+        isBoundedTimestamp(data.createdAt);
+    }
+
+    function isValidPartyRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+        data.category in ['VOICE', 'SPY', 'DRAW', 'DICE', 'TRIVIA', 'PK_BATTLE', 'KARAOKE', 'BLIND_DATE', 'TRUTH_DARE', 'DJ_NIGHT', 'AUCTION', 'ROYAL_BALL'] &&
+        data.visibility == 'PUBLIC' &&
+        data.activeTopic is string && data.activeTopic.size() <= 100 &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 99 &&
+        data.giftTotal is int && data.giftTotal >= 0 && data.giftTotal <= 900000000000000 &&
+        data.roomStatus in ['LIVE', 'CLOSED'] &&
+        (!('themeId' in data) || (data.themeId is string && data.themeId.size() <= 32)) &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomSeat(data) {
+      return data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 7 &&
+        data.occupantId is string && data.occupantId.size() <= 128 &&
+        data.occupantName is string && data.occupantName.size() <= 40 &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        (!('vipLevel' in data) || (data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 99999)) &&
+        (!('activeTag' in data) || (data.activeTag is string && data.activeTag.size() <= 24)) &&
+        (!('activeNameColor' in data) || (data.activeNameColor is string && data.activeNameColor.size() <= 24)) &&
+        data.muted is bool &&
+        data.speaking is bool &&
+        data.visibility == 'PUBLIC' &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        (!('vipLevel' in data) || (data.vipLevel is int && data.vipLevel >= 0 && data.vipLevel <= 99999)) &&
+        (!('activeTag' in data) || (data.activeTag is string && data.activeTag.size() <= 24)) &&
+        (!('activeNameColor' in data) || (data.activeNameColor is string && data.activeNameColor.size() <= 24)) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 240 &&
+        data.msgType in ['CHAT', 'GIFT', 'SYSTEM'] &&
+        (!('giftId' in data) || (data.giftId is string && data.giftId.size() <= 32)) &&
+        data.visibility == 'PUBLIC' &&
+        isBoundedTimestamp(data.createdAt);
+    }
+
+    function isValidClubMoment(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+        data.avatarStyle is int && data.avatarStyle >= 0 && data.avatarStyle <= 5 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 280 &&
+        data.tag in ['PARTY', 'WIN', 'LFG', 'VIBE'] &&
+        data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000 &&
+        data.likedByUids is list && data.likedByUids.size() <= 50 &&
+        (data.likedByUids.size() == 0 || data.likedByUids[0] is string) &&
+        data.visibility == 'PUBLIC' &&
+        isBoundedTimestamp(data.createdAt) &&
+        isBoundedTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Private User Profile (strict owner isolation) ---
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'avatarStyle', 'frameStyle', 'level', 'xp', 'coins', 'gems', 'wins', 'gamesPlayed', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'bio', 'avatarStyle', 'frameStyle', 'level', 'xp', 'coins', 'gems', 'wins', 'gamesPlayed', 'vipPoints', 'charm', 'familyId', 'familyName', 'badges', 'claimedRewards', 'ownedItems', 'activeTag', 'activeNameColor', 'activeRingId', 'cpPartnerUid', 'cpPartnerName', 'cpPartnerAvatar', 'cpPoints', 'dailyStreak', 'lastClaimDay', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'avatarStyle', 'frameStyle', 'level', 'xp', 'coins', 'gems', 'wins', 'gamesPlayed', 'vipPoints', 'charm', 'familyId', 'familyName', 'badges', 'claimedRewards', 'ownedItems', 'activeTag', 'activeNameColor', 'activeRingId', 'cpPartnerUid', 'cpPartnerName', 'cpPartnerAvatar', 'cpPoints', 'dailyStreak', 'lastClaimDay', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- 2. Match History Subcollection ---
+      match /match_history/{matchId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(matchId) &&
+          incoming().keys().hasAll(['gameType', 'title', 'outcome', 'score', 'coinsEarned', 'xpEarned', 'createdAt']) &&
+          incoming().keys().hasOnly(['gameType', 'title', 'outcome', 'score', 'coinsEarned', 'xpEarned', 'createdAt']) &&
+          isValidMatchRecord(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+
+      // --- 3. M Coins Wallet Transactions Subcollection ---
+      match /wallet_txns/{txnId} {
+        allow get, list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(txnId) &&
+          incoming().keys().hasAll(['txnType', 'title', 'amount', 'balanceAfter', 'createdAt']) &&
+          incoming().keys().hasOnly(['txnType', 'title', 'amount', 'balanceAfter', 'createdAt']) &&
+          isValidWalletTxn(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(txnId);
+      }
+
+      // --- 4. Friends Subcollection ---
+      match /friends/{friendUid} {
+        allow get, list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) &&
+          isValidId(friendUid) &&
+          incoming().friendUid == friendUid &&
+          incoming().keys().hasAll(['friendUid', 'displayName', 'avatarStyle', 'vipLevel', 'createdAt']) &&
+          incoming().keys().hasOnly(['friendUid', 'displayName', 'avatarStyle', 'vipLevel', 'createdAt']) &&
+          isValidFriendEntry(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(friendUid);
+      }
+    }
+
+    // --- 5. Public Leaderboard Profiles ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && existing().discoverable == true;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'avatarStyle', 'frameStyle', 'level', 'xp', 'wins', 'discoverable', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'avatarStyle', 'frameStyle', 'level', 'xp', 'wins', 'vipLevel', 'charm', 'familyName', 'activeTag', 'activeNameColor', 'activeRingId', 'discoverable', 'createdAt', 'updatedAt']) &&
+        isValidPublicProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarStyle', 'frameStyle', 'level', 'xp', 'wins', 'vipLevel', 'charm', 'familyName', 'activeTag', 'activeNameColor', 'activeRingId', 'discoverable', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 6. Gaming Families & Glory Ranking ---
+    match /families/{familyId} {
+      allow get: if isSignedIn() && isValidId(familyId);
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+        isValidId(familyId) &&
+        incoming().leaderId == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['leaderId', 'leaderName', 'name', 'motto', 'emblemStyle', 'gloryPoints', 'memberCount', 'memberUids', 'visibility', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['leaderId', 'leaderName', 'name', 'motto', 'emblemStyle', 'gloryPoints', 'memberCount', 'memberUids', 'visibility', 'createdAt', 'updatedAt']) &&
+        isValidFamily(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming()) &&
+        incoming().leaderId == existing().leaderId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            existing().leaderId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'motto', 'emblemStyle', 'gloryPoints', 'memberCount', 'memberUids', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'memberUids', 'updatedAt'])
+          ) ||
+          (
+            incoming().gloryPoints >= existing().gloryPoints &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['gloryPoints', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(familyId) && existing().leaderId == request.auth.uid;
+    }
+
+    // --- 7. Direct Messages (STRICT participant-only isolation) ---
+    match /dm_threads/{threadId} {
+      allow get: if isSignedIn() && isValidId(threadId) && (resource == null || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(threadId) &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['memberUids', 'memberNames', 'memberAvatars', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['memberUids', 'memberNames', 'memberAvatars', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        isValidDmThread(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(threadId) &&
+        isValidDmThread(incoming()) &&
+        request.auth.uid in existing().memberUids &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'memberNames', 'memberAvatars', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(threadId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+          isValidId(threadId) &&
+          isValidId(messageId) &&
+          incoming().senderId == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          incoming().keys().hasAll(['senderId', 'senderName', 'text', 'memberUids', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'memberUids', 'createdAt']) &&
+          isValidDmMessage(incoming()) &&
+          exists(/databases/$(database)/documents/dm_threads/$(threadId));
+
+        allow delete: if isSignedIn() && isValidId(threadId) && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- 8. Live Party Rooms ---
+    match /party_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+        isValidId(roomId) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().roomStatus == 'LIVE' &&
+        incoming().keys().hasAll(['hostId', 'hostName', 'title', 'category', 'visibility', 'activeTopic', 'memberCount', 'giftTotal', 'roomStatus', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'category', 'visibility', 'activeTopic', 'memberCount', 'giftTotal', 'roomStatus', 'themeId', 'createdAt', 'updatedAt']) &&
+        isValidPartyRoom(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidPartyRoom(incoming()) &&
+        existing().roomStatus == 'LIVE' &&
+        incoming().hostId == existing().hostId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            existing().hostId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'activeTopic', 'roomStatus', 'category', 'memberCount', 'giftTotal', 'themeId', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'themeId', 'updatedAt'])
+          ) ||
+          (
+            incoming().giftTotal >= existing().giftTotal &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['giftTotal', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      match /seats/{seatId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(seatId);
+        allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+        allow create: if isSignedIn() &&
+          isValidId(roomId) &&
+          isValidId(seatId) &&
+          incoming().keys().hasAll(['seatIndex', 'occupantId', 'occupantName', 'avatarStyle', 'muted', 'speaking', 'visibility', 'updatedAt']) &&
+          incoming().keys().hasOnly(['seatIndex', 'occupantId', 'occupantName', 'avatarStyle', 'vipLevel', 'activeTag', 'activeNameColor', 'muted', 'speaking', 'visibility', 'updatedAt']) &&
+          isValidRoomSeat(incoming()) &&
+          (incoming().occupantId == '' || incoming().occupantId == request.auth.uid) &&
+          exists(/databases/$(database)/documents/party_rooms/$(roomId));
+
+        allow update: if isSignedIn() &&
+          isValidId(roomId) &&
+          isValidId(seatId) &&
+          isValidRoomSeat(incoming()) &&
+          incoming().seatIndex == existing().seatIndex &&
+          incoming().visibility == existing().visibility &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['occupantId', 'occupantName', 'avatarStyle', 'vipLevel', 'activeTag', 'activeNameColor', 'muted', 'speaking', 'updatedAt']) &&
+          (
+            (existing().occupantId == '' && incoming().occupantId == request.auth.uid) ||
+            (existing().occupantId == request.auth.uid && (incoming().occupantId == request.auth.uid || incoming().occupantId == ''))
+          );
+
+        allow delete: if false;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId);
+        allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+        allow create: if isSignedIn() &&
+          isValidId(roomId) &&
+          isValidId(messageId) &&
+          incoming().senderId == request.auth.uid &&
+          incoming().keys().hasAll(['senderId', 'senderName', 'avatarStyle', 'text', 'msgType', 'visibility', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderId', 'senderName', 'avatarStyle', 'vipLevel', 'activeTag', 'activeNameColor', 'text', 'msgType', 'giftId', 'visibility', 'createdAt']) &&
+          isValidRoomMessage(incoming()) &&
+          exists(/databases/$(database)/documents/party_rooms/$(roomId));
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- 9. Social Club Moments ---
+    match /moments/{momentId} {
+      allow get: if isSignedIn() && isValidId(momentId);
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() &&
+        isValidId(momentId) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().likedByUids.size() == 0 &&
+        incoming().keys().hasAll(['authorId', 'authorName', 'avatarStyle', 'content', 'tag', 'likesCount', 'likedByUids', 'visibility', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['authorId', 'authorName', 'avatarStyle', 'content', 'tag', 'likesCount', 'likedByUids', 'visibility', 'createdAt', 'updatedAt']) &&
+        isValidClubMoment(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(momentId) &&
+        isValidClubMoment(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            existing().authorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'tag', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedByUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(momentId) && existing().authorId == request.auth.uid;
+    }
+  }
+}

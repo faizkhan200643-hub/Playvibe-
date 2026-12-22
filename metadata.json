@@ -1,0 +1,6 @@
+{
+  "name": "PlayVibe",
+  "description": "Live social party games, voice rooms, real-time multiplayer chat, gifts, and player profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

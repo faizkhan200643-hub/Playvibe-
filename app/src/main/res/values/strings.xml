@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">PlayVibe</string>
+    <string name="brand_tagline">Voice Rooms • Party Games • Live Vibes</string>
+    <string name="auth_headline">Where every night becomes a party</string>
+    <string name="auth_subtitle">Jump into live voice rooms, outsmart friends in Who\'s the Spy, sketch together, and top the global leaderboard.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_play">Play</string>
+    <string name="nav_rooms">Rooms</string>
+    <string name="nav_club">Club</string>
+    <string name="nav_profile">Profile</string>
+    <string name="daily_bonus_title">Daily Party Bonus</string>
+    <string name="daily_bonus_claim">Claim +120</string>
+    <string name="daily_bonus_claimed">Claimed today</string>
+    <string name="create_room">New Room</string>
+    <string name="post_moment">Post Moment</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="mic_permission_needed">Allow microphone permission to show your live voice wave on stage.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>
